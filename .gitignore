@@ -1,0 +1,36 @@
+# Compiled binaries
+/bin/
+/dist/
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+/myapp          # replace with your binary's name
+
+# Test artifacts
+*.test
+*.out
+coverage.txt
+coverage.html
+
+# Dependency directory (only if you're not vendoring)
+vendor/
+
+# Go workspace file
+go.work
+go.work.sum
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# IDE / editor files
+.idea/
+.vscode/
+*.swp
+
+# OS files
+.DS_Store
+Thumbs.db
