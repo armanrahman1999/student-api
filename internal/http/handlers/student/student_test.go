@@ -11,7 +11,7 @@ func TestNewRejectsMissingEmail(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(`{"name":"Taylor","age":20}`))
 	recorder := httptest.NewRecorder()
 
-	New().ServeHTTP(recorder, req)
+	New(nil).ServeHTTP(recorder, req)
 
 	if recorder.Code != http.StatusBadRequest {
 		t.Errorf("status = %d, want %d", recorder.Code, http.StatusBadRequest)
