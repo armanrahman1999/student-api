@@ -12,12 +12,20 @@ import (
 
 	"github.com/armanrahman1999/student-api/internal/config"
 	"github.com/armanrahman1999/student-api/internal/http/handlers/student"
+	"github.com/armanrahman1999/student-api/internal/storage/sqlite"
 )
 
 func main() {
 	//load config
 	cfg := config.MustLoad()
 	//db setup
+
+	_ ,err:=sqlite.New(cfg)
+	if err != nil{
+		log.Fatal(err)
+	}
+
+	slog.Info("storage initialized", slog.String("env", cfg.Env))
 	//setup router
 	router := http.NewServeMux()
 
