@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/armanrahman1999/student-api/internal/config"
+	"github.com/armanrahman1999/student-api/internal/storage"
 	"github.com/armanrahman1999/student-api/internal/types"
 	_ "github.com/mattn/go-sqlite3"
 )
@@ -13,7 +14,7 @@ type Sqlite struct {
 	Db *sql.DB
 }
 
-func New(cfg *config.Config) (*Sqlite, error){
+func New(cfg *config.Config) (*Sqlite, error) {
 	db, err := sql.Open("sqlite3", cfg.StoragePath)
 	if err != nil {
 		return nil, err
@@ -29,13 +30,13 @@ func New(cfg *config.Config) (*Sqlite, error){
 		return nil, err
 	}
 
-	return  &Sqlite{
+	return &Sqlite{
 		Db: db,
 	}, nil
 }
-func (s *Sqlite)  CreateStudent(name string, email string, age int) (int64, error){
+func (s *Sqlite) CreateStudent(name string, email string, age int) (int64, error) {
 
-	stmt, err :=s.Db.Prepare("INSERT INTO students (name, email, age) VALUES (?, ?, ?)")
+	stmt, err := s.Db.Prepare("INSERT INTO students (name, email, age) VALUES (?, ?, ?)")
 	if err != nil {
 		return 0, err
 	}
@@ -43,111 +44,104 @@ func (s *Sqlite)  CreateStudent(name string, email string, age int) (int64, erro
 	result, err := stmt.Exec(name, email, age)
 
 	if err != nil {
-		return 0, err 
+		return 0, err
 	}
 	lastId, err := result.LastInsertId()
-	if err!= nil {
+	if err != nil {
 		return 0, err
 	}
 
 	return lastId, nil
 }
 
-func (s *Sqlite)  GetStudentById(id int64) (types.Student, error){
-		stmt, err :=s.Db.Prepare("SELECT * FROM students WHERE id = ? LIMIT 1")
-
-		if err != nil {
-			return types.Student{}, nil
-		}
-
-		defer stmt.Close()
-
-		var student types.Student
-
-		err = stmt.QueryRow(id).Scan(&student.Id, &student.Name, &student.Email, &student.Age)
-		if err != nil {
-			if err == sql.ErrNoRows {
-				
-				return types.Student{}, fmt.Errorf("No student found with id %d", id)
-
-			}
-			return types.Student{}, fmt.Errorf("query error %w", err)
-		}
-
-		return student, nil
-
-}
-func (s *Sqlite)  UpdateStudent(id int64, name, email string, age int ) (types.Student, error){
-		
-		stmt, err :=s.Db.Prepare("UPDATE students SET name = ? email = ? age = ? where id = ? LIMIT 1")
-
-		if err != nil {
-			return types.Student{}, fmt.Errorf("Student doesnt exist")
-		}
-
-		defer stmt.Close()
-
-		var student types.Student
-
-		result, err := stmt.Exec(&student.Id, &student.Name, &student.Email, &student.Age)
-		if err != nil {
-		
-			return types.Student{}, fmt.Errorf("query error %w", err)
-		}
-
-		rows, err := result.RowsAffected()
-		if err != nil {
-			
-			return types.Student{}, fmt.Errorf("query error %w", err)
-
-		}
-		if rows == 0 {
-			return types.Student{}, fmt.Errorf("No student with id")
-
-		}
-
-
-
-		return s.GetStudentById(id)
-
-}
-func (s *Sqlite)  DeleteStudent(id int64) (int64, error){
-		stmt, err :=s.Db.Prepare("DELETE FROM students WHERE id = ? ")
-
-		if err != nil {
-			return id, nil
-		}
-
-		defer stmt.Close()
-
-
-		result ,err := stmt.Exec(id)
-		if err != nil {
-		
-			return id, fmt.Errorf("query error %w", err)
-		}
-
-		rows, err := result.RowsAffected()
-		if err != nil {
-			
-			return id, fmt.Errorf("query error %w", err)
-
-		}
-		if rows == 0 {
-			return id, fmt.Errorf("No student with id")
-
-		}
-
-		return id, nil
-
-}
-
-func (s *Sqlite) GetAllStudents() ([]types.Student, error){
-	stmt, err := s.Db.Prepare("SELECT * FROM students")
-
+func (s *Sqlite) GetStudentById(id int64) (types.Student, error) {
+	stmt, err := s.Db.Prepare("SELECT * FROM students WHERE id = ? LIMIT 1")
 
 	if err != nil {
-    return nil, err
+		return types.Student{}, err
+	}
+
+	defer stmt.Close()
+
+	var student types.Student
+
+	err = stmt.QueryRow(id).Scan(&student.Id, &student.Name, &student.Email, &student.Age)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return types.Student{}, fmt.Errorf("%w: %d", storage.ErrStudentNotFound, id)
+
+		}
+		return types.Student{}, fmt.Errorf("query error %w", err)
+	}
+
+	return student, nil
+
+}
+func (s *Sqlite) UpdateStudent(id int64, name, email string, age int) (types.Student, error) {
+
+	stmt, err := s.Db.Prepare("UPDATE students SET name = ?, email = ?, age = ? WHERE id = ?")
+
+	if err != nil {
+		return types.Student{}, err
+	}
+
+	defer stmt.Close()
+
+	result, err := stmt.Exec(name, email, age, id)
+	if err != nil {
+
+		return types.Student{}, fmt.Errorf("query error %w", err)
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+
+		return types.Student{}, fmt.Errorf("query error %w", err)
+
+	}
+	if rows == 0 {
+		return types.Student{}, fmt.Errorf("%w: %d", storage.ErrStudentNotFound, id)
+
+	}
+
+	return s.GetStudentById(id)
+
+}
+func (s *Sqlite) DeleteStudent(id int64) (int64, error) {
+	stmt, err := s.Db.Prepare("DELETE FROM students WHERE id = ? ")
+
+	if err != nil {
+		return 0, err
+	}
+
+	defer stmt.Close()
+
+	result, err := stmt.Exec(id)
+	if err != nil {
+
+		return 0, fmt.Errorf("query error %w", err)
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+
+		return 0, fmt.Errorf("query error %w", err)
+
+	}
+	if rows == 0 {
+		return 0, fmt.Errorf("%w: %d", storage.ErrStudentNotFound, id)
+
+	}
+
+	return id, nil
+
+}
+
+func (s *Sqlite) GetAllStudents() ([]types.Student, error) {
+	stmt, err := s.Db.Prepare("SELECT * FROM students")
+
+	if err != nil {
+		return nil, err
 	}
 	defer stmt.Close()
 
@@ -156,7 +150,7 @@ func (s *Sqlite) GetAllStudents() ([]types.Student, error){
 		return nil, err
 	}
 
-    students := make([]types.Student, 0)
+	students := make([]types.Student, 0)
 
 	for rows.Next() {
 		var student types.Student
@@ -164,8 +158,8 @@ func (s *Sqlite) GetAllStudents() ([]types.Student, error){
 		err := rows.Scan(&student.Id, &student.Name, &student.Email, &student.Age)
 
 		if err != nil {
-            return nil, err
-        }
+			return nil, err
+		}
 
 		students = append(students, student)
 	}
@@ -176,6 +170,4 @@ func (s *Sqlite) GetAllStudents() ([]types.Student, error){
 
 	return students, nil
 
-
 }
-

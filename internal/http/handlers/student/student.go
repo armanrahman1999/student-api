@@ -15,14 +15,14 @@ import (
 	"github.com/go-playground/validator/v10"
 )
 
-func New(storage storage.Storage) http.HandlerFunc {
-	return  func(w http.ResponseWriter, r *http.Request){
+func New(store storage.Storage) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 
 		var student types.Student
 
 		err := json.NewDecoder(r.Body).Decode(&student)
 
-		if errors.Is(err, io.EOF){
+		if errors.Is(err, io.EOF) {
 			response.WriteJson(w, http.StatusBadRequest, response.GeneralError(fmt.Errorf("empty body")))
 			return
 		}
@@ -34,96 +34,136 @@ func New(storage storage.Storage) http.HandlerFunc {
 
 		if err := validator.New().Struct(student); err != nil {
 			validateErrs := err.(validator.ValidationErrors)
-			response.WriteJson(w, http.StatusBadRequest, response.ValidationError(validateErrs) )
+			response.WriteJson(w, http.StatusBadRequest, response.ValidationError(validateErrs))
 			return
 		}
 
-		lastId, err:= storage.CreateStudent(
+		lastId, err := store.CreateStudent(
 			student.Name,
 			student.Email,
 			student.Age,
 		)
-		if err != nil{
-			response.WriteJson(w, http.StatusInternalServerError, err )
+		if err != nil {
+			response.WriteJson(w, http.StatusInternalServerError, err)
 			return
 		}
 
 		slog.Info("user created successfully", slog.Int64("userId", lastId))
 		slog.Info("Creating a student")
-		response.WriteJson(w, http.StatusCreated, map[string]int64 {"id": lastId})
+		response.WriteJson(w, http.StatusCreated, map[string]int64{"id": lastId})
 
 	}
 }
 
-func GetById(storage storage.Storage) http.HandlerFunc{
-	return func(w http.ResponseWriter, r *http.Request){
+func GetById(store storage.Storage) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		slog.Info("Getting a student", slog.String("id", id))
 
 		intId, err := strconv.ParseInt(id, 10, 64)
 
 		if err != nil {
-			response.WriteJson(w, http.StatusBadRequest,  response.GeneralError(err))
+			response.WriteJson(w, http.StatusBadRequest, response.GeneralError(err))
+			return
 		}
 
-		student, err := storage.GetStudentById(intId)
+		student, err := store.GetStudentById(intId)
 
 		if err != nil {
-			response.WriteJson(w, http.StatusInternalServerError,  response.GeneralError(err))
+			status := http.StatusInternalServerError
+			if errors.Is(err, storage.ErrStudentNotFound) {
+				status = http.StatusNotFound
+			}
+			response.WriteJson(w, status, response.GeneralError(err))
+			return
 		}
 		response.WriteJson(w, http.StatusOK, student)
 	}
 
 }
-func UpdateStudent(storage storage.Storage) http.HandlerFunc{
-	return func(w http.ResponseWriter, r *http.Request){
+func UpdateStudent(store storage.Storage) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
-		slog.Info("Getting a student", slog.String("id", id))
+		slog.Info("Updating a student", slog.String("id", id))
 
 		intId, err := strconv.ParseInt(id, 10, 64)
-
-		if err != nil {
-			response.WriteJson(w, http.StatusBadRequest,  response.GeneralError(err))
+		if err != nil || intId <= 0 {
+			if err == nil {
+				err = fmt.Errorf("id must be a positive integer")
+			}
+			response.WriteJson(w, http.StatusBadRequest, response.GeneralError(err))
+			return
 		}
 
-		student, err := storage.GetStudentById(intId)
-
-		if err != nil {
-			response.WriteJson(w, http.StatusInternalServerError,  response.GeneralError(err))
+		var student types.Student
+		err = json.NewDecoder(r.Body).Decode(&student)
+		if errors.Is(err, io.EOF) {
+			response.WriteJson(w, http.StatusBadRequest, response.GeneralError(fmt.Errorf("empty body")))
+			return
 		}
-		response.WriteJson(w, http.StatusOK, student)
+		if err != nil {
+			response.WriteJson(w, http.StatusBadRequest, response.GeneralError(err))
+			return
+		}
+
+		if err := validator.New().Struct(student); err != nil {
+			validateErrs, ok := err.(validator.ValidationErrors)
+			if !ok {
+				response.WriteJson(w, http.StatusBadRequest, response.GeneralError(err))
+				return
+			}
+			response.WriteJson(w, http.StatusBadRequest, response.ValidationError(validateErrs))
+			return
+		}
+
+		updatedStudent, err := store.UpdateStudent(intId, student.Name, student.Email, student.Age)
+		if err != nil {
+			status := http.StatusInternalServerError
+			if errors.Is(err, storage.ErrStudentNotFound) {
+				status = http.StatusNotFound
+			}
+			response.WriteJson(w, status, response.GeneralError(err))
+			return
+		}
+		response.WriteJson(w, http.StatusOK, updatedStudent)
 	}
-
 }
-func DeleteStudent(storage storage.Storage) http.HandlerFunc{
-	return func(w http.ResponseWriter, r *http.Request){
+func DeleteStudent(store storage.Storage) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
-		slog.Info("Getting a student", slog.String("id", id))
+		slog.Info("Deleting a student", slog.String("id", id))
 
 		intId, err := strconv.ParseInt(id, 10, 64)
-
-		if err != nil {
-			response.WriteJson(w, http.StatusBadRequest,  response.GeneralError(err))
+		if err != nil || intId <= 0 {
+			if err == nil {
+				err = fmt.Errorf("id must be a positive integer")
+			}
+			response.WriteJson(w, http.StatusBadRequest, response.GeneralError(err))
+			return
 		}
 
-		student, err := storage.GetStudentById(intId)
-
+		deletedId, err := store.DeleteStudent(intId)
 		if err != nil {
-			response.WriteJson(w, http.StatusInternalServerError,  response.GeneralError(err))
+			status := http.StatusInternalServerError
+			if errors.Is(err, storage.ErrStudentNotFound) {
+				status = http.StatusNotFound
+			}
+			response.WriteJson(w, status, response.GeneralError(err))
+			return
 		}
-		response.WriteJson(w, http.StatusOK, student)
+		response.WriteJson(w, http.StatusOK, map[string]int64{"id": deletedId})
 	}
 
 }
 
-func GetAll(storage storage.Storage) http.HandlerFunc{
-	return func( w http.ResponseWriter, r *http.Request){
+func GetAll(store storage.Storage) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		slog.Info("Getting all the students")
 
-		students, err := storage.GetAllStudents()
+		students, err := store.GetAllStudents()
 
 		if err != nil {
-			response.WriteJson(w, http.StatusInternalServerError,  response.GeneralError(err))
+			response.WriteJson(w, http.StatusInternalServerError, response.GeneralError(err))
 		}
 		response.WriteJson(w, http.StatusOK, students)
 
