@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 
 	"github.com/armanrahman1999/student-api/internal/storage"
 	"github.com/armanrahman1999/student-api/internal/types"
@@ -50,6 +51,81 @@ func New(storage storage.Storage) http.HandlerFunc {
 		slog.Info("user created successfully", slog.Int64("userId", lastId))
 		slog.Info("Creating a student")
 		response.WriteJson(w, http.StatusCreated, map[string]int64 {"id": lastId})
+
+	}
+}
+
+func GetById(storage storage.Storage) http.HandlerFunc{
+	return func(w http.ResponseWriter, r *http.Request){
+		id := r.PathValue("id")
+		slog.Info("Getting a student", slog.String("id", id))
+
+		intId, err := strconv.ParseInt(id, 10, 64)
+
+		if err != nil {
+			response.WriteJson(w, http.StatusBadRequest,  response.GeneralError(err))
+		}
+
+		student, err := storage.GetStudentById(intId)
+
+		if err != nil {
+			response.WriteJson(w, http.StatusInternalServerError,  response.GeneralError(err))
+		}
+		response.WriteJson(w, http.StatusOK, student)
+	}
+
+}
+func UpdateStudent(storage storage.Storage) http.HandlerFunc{
+	return func(w http.ResponseWriter, r *http.Request){
+		id := r.PathValue("id")
+		slog.Info("Getting a student", slog.String("id", id))
+
+		intId, err := strconv.ParseInt(id, 10, 64)
+
+		if err != nil {
+			response.WriteJson(w, http.StatusBadRequest,  response.GeneralError(err))
+		}
+
+		student, err := storage.GetStudentById(intId)
+
+		if err != nil {
+			response.WriteJson(w, http.StatusInternalServerError,  response.GeneralError(err))
+		}
+		response.WriteJson(w, http.StatusOK, student)
+	}
+
+}
+func DeleteStudent(storage storage.Storage) http.HandlerFunc{
+	return func(w http.ResponseWriter, r *http.Request){
+		id := r.PathValue("id")
+		slog.Info("Getting a student", slog.String("id", id))
+
+		intId, err := strconv.ParseInt(id, 10, 64)
+
+		if err != nil {
+			response.WriteJson(w, http.StatusBadRequest,  response.GeneralError(err))
+		}
+
+		student, err := storage.GetStudentById(intId)
+
+		if err != nil {
+			response.WriteJson(w, http.StatusInternalServerError,  response.GeneralError(err))
+		}
+		response.WriteJson(w, http.StatusOK, student)
+	}
+
+}
+
+func GetAll(storage storage.Storage) http.HandlerFunc{
+	return func( w http.ResponseWriter, r *http.Request){
+		slog.Info("Getting all the students")
+
+		students, err := storage.GetAllStudents()
+
+		if err != nil {
+			response.WriteJson(w, http.StatusInternalServerError,  response.GeneralError(err))
+		}
+		response.WriteJson(w, http.StatusOK, students)
 
 	}
 }
